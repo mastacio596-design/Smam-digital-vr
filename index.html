@@ -19,12 +19,14 @@ button:active,.on{background:#fff!important;color:#111!important}
 .play{background:#1fbf4b;width:100%;margin-top:6px}
 input{width:100%;padding:10px;border-radius:14px;border:0;font-size:1rem}
 .kb{display:grid;grid-template-columns:repeat(10,1fr);gap:3px;margin-top:8px}.kb button{padding:8px 0;border-radius:8px}.kb .w{grid-column:span 5}
+#win{animation:flota 5s ease-in-out infinite}@keyframes flota{50%{margin-top:-8px}}
+#grab{width:100%;cursor:move;touch-action:none;margin-bottom:8px}.hover{outline:3px solid #fff;transform:scale(1.08)}
 #wrist{position:fixed;z-index:4;width:44px;height:44px;border-radius:50%;background:#ffffffcc;color:#111;padding:0;display:none}
 #hands{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
 #app{position:fixed;inset:0;z-index:9;background:#000;display:none}#app iframe{width:100%;height:100%;border:0}
 #close{position:absolute;right:max(8px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));background:#c22}
 </style></head><body>
-<div id="env"></div><video playsinline muted></video><div class="glass" id="status"></div><section class="glass" id="win"><button id="x">✕ Cerrar</button><div id="main"></div></section><footer class="glass" id="bar"></footer><button id="wrist">▦</button>
+<div id="env"></div><video playsinline muted></video><div class="glass" id="status"></div><section class="glass" id="win"><button id="grab">✥ Mover</button><button id="x">✕ Cerrar</button><div id="main"></div></section><footer class="glass" id="bar"></footer><button id="wrist">▦</button>
 <canvas id="hands"></canvas><div id="app"><iframe id="frame" allow="camera;fullscreen;gyroscope;accelerometer;microphone"></iframe><button id="close">✕ Volver</button></div>
 <script type="module">
 const $=s=>document.querySelector(s),main=$('#main'),video=$('video'),cv=$('#hands'),g=cv.getContext('2d');
@@ -48,24 +50,28 @@ function cover(c){c.width=300;c.height=380;const x=c.getContext('2d'),q=x.create
  x.strokeStyle='#fff';x.lineWidth=5;x.beginPath();x.moveTo(300,0);x.quadraticCurveTo(170,120,105,205);x.stroke();
  x.fillStyle='#b6ff2e';x.beginPath();x.arc(100,213,17,0,7);x.fill();x.strokeStyle='#111';x.lineWidth=22;x.lineCap='round';x.beginPath();x.moveTo(95,220);x.lineTo(70,262);x.lineTo(40,250);x.stroke();
  x.font='italic 900 38px system-ui';x.textAlign='center';x.fillStyle='#fff';x.fillText('GANCHO NEÓN',150,52,280)}
-function card(r){const d=el('div',r,'',null,'glass card');cover(el('canvas',d));el('b',d,'Gancho Neón VR');el('button',d,'▶ Play',play,'play');el('button',d,fav?'★ Quitar favorito':'☆ Favorito',e=>{fav=!fav;save('fav',fav);e.target.textContent=fav?'★ Quitar favorito':'☆ Favorito'})}
+function card(r){const d=el('div',r,'',null,'glass card');cover(el('canvas',d));el('b',d,'Gancho Neón VR');el('button',d,'▶ Play',()=>{mode='flat';play()},'play');el('button',d,'🥽 Gafas VR',()=>{mode='vr';play()});el('button',d,fav?'★ Quitar favorito':'☆ Favorito',e=>{fav=!fav;save('fav',fav);e.target.textContent=fav?'★ Quitar favorito':'☆ Favorito'})}
 function library(){const r=screen('SMAM Digital · Biblioteca');card(r);const a=el('div',main,'',null,'row');[['🧭 Navegador',browser],['🏞 Escenarios',scenes],['🎙 Voz',voice],['♡ Favoritos',favs],['◷ Recientes',recents],['↗ Compartir',share],['🖐 Activar manos',start]].forEach(([t,f])=>el('button',a,t,f))}
 function favs(){const r=screen('Favoritos');fav?card(r):say('Marca un juego con ☆ para verlo aquí.')}
 function recents(){const r=screen('Recientes');recent.length?recent.forEach(t=>el('p',main,'Gancho Neón, '+t)):say('Aún no has jugado.')}
 function settings(){const r=screen('Ajustes');el('button',r,'Cámara trasera',()=>{front=false;start()});el('button',r,'Cámara frontal',()=>{front=true;start()});el('button',r,'Esqueleto de mano: sí/no',()=>{skel=!skel});el('button',r,'Apagar manos',stop);el('button',r,'Borrar historial',()=>{recent=[];save('rec',recent);say('Historial borrado.')})}
 function stop(){rec?.state==='recording'&&rec.stop();stream?.getTracks().forEach(t=>t.stop());stream=null;g.clearRect(0,0,cv.width,cv.height)}
 let had=false;
-function play(){recent=[new Date().toLocaleString('es'),...recent].slice(0,5);save('rec',recent);had=!!stream;paused=true;stop();$('#frame').src=GAME;$('#app').style.display='block'}
-$('#close').onclick=()=>{$('#frame').src='about:blank';$('#app').style.display='none';paused=false;if(had)start()};
+let mode='flat';
+function play(){recent=[new Date().toLocaleString('es'),...recent].slice(0,5);save('rec',recent);had=!!stream;paused=true;stop();const fr=$('#frame');fr.onload=()=>{try{const d=fr.contentDocument,b=d.getElementById(mode);if(b){d.getElementById('menu').style.display='none';b.click()}}catch{}};fr.src=GAME;$('#app').style.display='block'}
+$('#close').onclick=()=>{$('#frame').onload=null;$('#frame').src='about:blank';$('#app').style.display='none';paused=false;if(had)start()};
 function voice(){const S=window.SpeechRecognition||window.webkitSpeechRecognition;if(!S)return say('Este navegador no permite voz.');const s=new S();s.lang='es-ES';s.onresult=e=>{q=e.results[0][0].transcript;browser()};s.onerror=()=>say('No te pude escuchar. Toca Voz con el dedo.');s.start();say('Escuchando…')}
 async function share(){try{await navigator.share({title:'SMAM Digital',url:location.href})}catch{say('Toca Compartir con el dedo para enviar el link.')}}
 function record(b){if(rec){rec.stop();return}if(!stream||!window.MediaRecorder){screen('Grabar');return say('Activa primero las manos.')}const parts=[];rec=new MediaRecorder(stream);rec.ondataavailable=e=>parts.push(e.data);
  rec.onstop=()=>{const t=rec.mimeType;rec=null;b.textContent='⏺';screen('Grabación');const a=el('a',main,'Guardar video de la cámara',null,'b');a.href=URL.createObjectURL(new Blob(parts,{type:t}));a.download='grabacion.'+(t.includes('mp4')?'mp4':'webm')};rec.start();b.textContent='⏹'}
 [['▦',library],['🧭',browser],['⚙',settings],['⏺',record],['🏞',scenes]].forEach(([t,f])=>{const b=el('button',$('#bar'),t,()=>f(b))});
+let drag=null;
+const move=(x,y)=>{const w=$('#win');w.style.left=Math.max(60,Math.min(innerWidth-60,x))+'px';w.style.top=Math.max(8,Math.min(innerHeight-120,y-25))+'px';w.style.bottom='auto';w.style.height='70%'};
+$('#grab').onpointerdown=e=>{e.target.setPointerCapture(e.pointerId);e.target.onpointermove=m=>move(m.clientX,m.clientY);e.target.onpointerup=e.target.onpointercancel=()=>e.target.onpointermove=null};
 $('#x').onclick=()=>$('#win').style.display='none';
-$('#wrist').onclick=()=>{const b=$('#bar');b.style.display=b.style.display==='none'?'flex':'none'};
+$('#wrist').onclick=()=>{const b=$('#bar');const off=b.style.display!=='none';b.style.display=off?'none':'flex';$('#win').style.display=off?'none':'block'};
 const tick=async()=>{const bat=await navigator.getBattery?.();$('#status').textContent=new Date().toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'})+'  ·  '+(navigator.onLine?'En línea':'Sin conexión')+(bat?'  ·  '+Math.round(bat.level*100)+'%':'')};setInterval(tick,1000);tick();
-home();
+home();start();
 async function start(){try{stop();say('Cargando las manos…');stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:front?'user':'environment'}});video.srcObject=stream;await video.play();video.className=front?'m':'';
  if(!tracker){const base='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14',mp=await import(base+'/vision_bundle.mjs');tracker=await mp.HandLandmarker.createFromOptions(await mp.FilesetResolver.forVisionTasks(base+'/wasm'),{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:'GPU'},runningMode:'VIDEO',numHands:2})}
  say('Manos listas.')}catch{say('No se pudo usar la cámara. Abre la app por https y permite el acceso.')}}
@@ -74,13 +80,17 @@ const CHAINS=[[0,1,2,3,4],[0,5,6,7,8],[9,10,11,12],[13,14,15,16],[0,17,18,19,20]
 function draw(p,size){const W=size*.24,path=()=>{g.beginPath();for(const c of CHAINS)c.forEach((i,k)=>k?g.lineTo(...p[i]):g.moveTo(...p[i]))};
  g.lineCap=g.lineJoin='round';path();g.strokeStyle='#ffffffaa';g.lineWidth=W+5;g.stroke();g.globalCompositeOperation='destination-out';g.strokeStyle='#000';g.lineWidth=W;g.stroke();g.globalCompositeOperation='source-over';g.strokeStyle='#ffffff30';g.stroke();
  if(!skel)return;g.strokeStyle=g.fillStyle='#f4f1e8';g.lineWidth=W*.28;for(const c of CHAINS.slice(0,5))for(let k=1;k<c.length;k++){const a=p[c[k-1]],b=p[c[k]],at=t=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];g.beginPath();g.moveTo(...at(.18));g.lineTo(...at(.82));g.stroke();for(const t of[.18,.82]){g.beginPath();g.arc(...at(t),W*.2,0,7);g.fill()}}}
-let last=-1;
+let last=-1;const hov=[];
 (function loop(){requestAnimationFrame(loop);if(paused||!tracker||!stream||video.currentTime===last)return;last=video.currentTime;
  if(cv.width!==innerWidth||cv.height!==innerHeight){cv.width=innerWidth;cv.height=innerHeight}g.clearRect(0,0,cv.width,cv.height);
  const res=tracker.detectForVideo(video,performance.now());
  const k=Math.max(cv.width/video.videoWidth,cv.height/video.videoHeight),vw=video.videoWidth*k,vh=video.videoHeight*k;$('#wrist').style.display='none';
  res.landmarks.forEach((lm,n)=>{const p=lm.map(a=>[(front?1-a.x:a.x)*vw+(cv.width-vw)/2,a.y*vh+(cv.height-vh)/2]),d=(a,b)=>Math.hypot(p[a][0]-p[b][0],p[a][1]-p[b][1]),size=d(0,9);
-  draw(p,size);if(p[0][0]<cv.width/2){const w=$('#wrist').style;w.display='block';w.left=p[0][0]-22+'px';w.top=Math.min(cv.height-50,p[0][1]+8)+'px'}const pinch=d(4,8)<size*(down[n]?.5:.3);g.fillStyle=pinch?'#1fbf4b':'#fff';g.beginPath();g.arc(...p[8],7,0,7);g.fill();
-  if(pinch&&!down[n])document.elementFromPoint(...p[8])?.closest('button')?.click();down[n]=pinch});
+  draw(p,size);if(p[0][0]<cv.width/2){const w=$('#wrist').style;w.display='block';w.left=p[0][0]-22+'px';w.top=Math.min(cv.height-50,p[0][1]+8)+'px'}  const x=(p[4][0]+p[8][0])/2,y=(p[4][1]+p[8][1])/2,pinch=d(4,8)<size*(down[n]?.6:.4);
+  const t=document.elementFromPoint(...(pinch?[x,y]:p[8]))?.closest('button,a');hov[n]?.classList.remove('hover');hov[n]=t;t?.classList.add('hover');
+  g.fillStyle=pinch?'#1fbf4b':'#fff';g.beginPath();g.arc(x,y,pinch?11:7,0,7);g.fill();
+  if(pinch&&!down[n]){if(t?.id==='grab')drag=n;else t?.click()}
+  if(drag===n){if(pinch)move(x,y);else drag=null}down[n]=pinch});
+ if(drag!==null&&drag>=res.landmarks.length)drag=null;
 })();
 </script></body></html>
