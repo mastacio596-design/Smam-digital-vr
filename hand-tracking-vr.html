@@ -240,7 +240,7 @@ function orient(e){if(e.alpha==null)return;const d=Math.PI/180,q=new T.Quaternio
 let centro=null,activo=false;const bg=document.getElementById('gyro');
 async function giroscopio(on){
  if(on&&!activo){try{const D=window.DeviceOrientationEvent;if(D.requestPermission&&await D.requestPermission()!=='granted'){bg.textContent='Permiso denegado';return}
-  centro=null;addEventListener('deviceorientation',orient);activo=true}catch(x){bg.textContent='Giroscopio no disponible';return}}
+  centro=null;addEventListener('deviceorientation',orient);activo=true}catch(x){bg.textContent='Toca para activar giroscopio';bg.style.setProperty('display','block','important');return}}
  else if(!on){removeEventListener('deviceorientation',orient);giro=null;activo=false}
  bg.textContent=activo?'Giroscopio activo':'Activar giroscopio';if(activo)bg.style.removeProperty('display');else bg.style.setProperty('display','block','important')}
 bg.onclick=()=>giroscopio(!activo)
