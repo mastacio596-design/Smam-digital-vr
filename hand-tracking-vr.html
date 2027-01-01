@@ -290,7 +290,6 @@ function seguir(){if(!ht||video.currentTime===ultimo)return;ultimo=video.current
   manos[i].userData.meta.set(nx(l[9])*w*.55,ny(l[9])*h*.55,-.55);
   const as2=video.videoHeight/video.videoWidth,k=.075/(Math.hypot(l[9].x-l[0].x,(l[9].y-l[0].y)*as2)||1);
   l.forEach((j,n)=>manos[i].userData.obj[n].set((j.x-l[9].x)*k,-(j.y-l[9].y)*as2*k,-(j.z-l[9].z)*k));
-  manos[i].quaternion.slerp(new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(la,up,la.clone().cross(up))),.35);
   const m={x:(l[4].x+l[8].x)/2,y:(l[4].y+l[8].y)/2},p={x:nx(m),y:ny(m)};
   apunta[i]={x:p.x*(vr?.5:1),y:p.y};punteros[i].visible=true;punteros[i].material.color.set(pellizco[i]?0x5effa0:0xffffff);const px=(p.x+1)/2*innerWidth,py=(1-p.y)/2*innerHeight,d0=dedos[i];d0.style.cssText=web.style.display==='flex'?'display:block;left:'+px+'px;top:'+py+'px':'';punteros[i].position.set(p.x*w*.6,p.y*h*.6,-.6);
   const d=(a,b)=>Math.hypot((l[a].x-l[b].x)*video.videoWidth,(l[a].y-l[b].y)*video.videoHeight),r=d(4,8)/d(0,9);
