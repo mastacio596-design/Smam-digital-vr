@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>VR Jungle Online</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#07130d;font-family:system-ui,-apple-system,sans-serif;touch-action:none}#view{position:fixed;inset:0}#cam{position:fixed;width:1px;height:1px;opacity:.001}
+#hud{position:fixed;inset:0;color:#fff;pointer-events:none}#top{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px}.pill{background:#07130ddd;border:1px solid #ffffff38;border-radius:13px;padding:8px 11px;font-size:12px;backdrop-filter:blur(8px)}
+#hint{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);max-width:94vw;text-align:center;white-space:normal}
+#status{color:#a6f3b4}
+</style></head>
+<body><div id="view"></div><video id="cam" playsinline autoplay muted></video>
+<div id="hud"><div id="top"><div class="pill">🦍 VR JUNGLE ONLINE</div><div class="pill" id="status">Sin conexión</div></div><div id="hint" class="pill">Acércate a la computadora · Junta pulgar e índice para seleccionar · Mueve las manos para impulsarte</div>
+<!-- El menú y el teclado se muestran dentro del mundo 3D; no hay controles HTML táctiles. --></div>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import {FilesetResolver,HandLandmarker} from 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+const $=s=>document.querySelector(s),host=$('#view'),video=$('#cam'),statusEl=$('#status');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x8bc5e5);scene.fog=new THREE.Fog(0x8bc5e5,24,95);
+const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.05,180);camera.position.set(0,2,7);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;host.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xd9f4ff,0x31502a,2));const sun=new THREE.DirectionalLight(0xfff0d1,2);sun.position.set(-8,18,10);sun.castShadow=true;scene.add(sun);
+const material=c=>new THREE.MeshStandardMaterial({color:c,roughness:.86});
+const ground=new THREE.Mesh(new THREE.CylinderGeometry(34,34,1,48),material(0x397b3d));ground.position.y=-.55;ground.receiveShadow=true;scene.add(ground);
+function tree(x,z,h=8){let t=new THREE.Mesh(new THREE.CylinderGeometry(.38,.62,h,9),material(0x70452a));t.position.set(x,h/2-.1,z);scene.add(t);for(let i=0;i<4;i++){let c=new THREE.Mesh(new THREE.IcosahedronGeometry(1.8,1),material(i%2?0x23683a:0x398448));c.position.set(x+(Math.random()-.5)*1.4,h*.72+i*.4,z+(Math.random()-.5)*1.4);c.scale.y=1.1;scene.add(c)}}
+for(let i=0;i<30;i++){let a=i/30*Math.PI*2,r=13+Math.random()*10;tree(Math.cos(a)*r,Math.sin(a)*r,6+Math.random()*5)}
+tree(-4,-2,11);tree(5,-5,10);tree(1,-13,12);
+function platform(x,y,z){let o=new THREE.Mesh(new THREE.BoxGeometry(3,.35,2.5),material(0x8d5c35));o.position.set(x,y,z);scene.add(o)}platform(-4,4,-2);platform(5,3.5,-5);platform(1,5,-13);
+// Computadora 3D situada a un lado de la zona inicial. Se controla con gestos.
+const computer=new THREE.Group();computer.position.set(3.65,0,3.35);computer.rotation.y=-.10;scene.add(computer);
+const desk=new THREE.Mesh(new THREE.BoxGeometry(2.45,.18,1.35),material(0x593c2b));desk.position.set(0,1.12,.15);computer.add(desk);
+const legMat=material(0x3b291f);for(const x of [-1,1])for(const z of [-.38,.62]){let leg=new THREE.Mesh(new THREE.BoxGeometry(.13,1.12,.13),legMat);leg.position.set(x, .53,z);computer.add(leg)}
+const monitor=new THREE.Mesh(new THREE.BoxGeometry(1.62,1.12,.13),material(0x111a20));monitor.position.set(0,2.02,-.34);computer.add(monitor);
+const stand=new THREE.Mesh(new THREE.BoxGeometry(.16,.42,.16),material(0x26343a));stand.position.set(0,1.42,-.28);computer.add(stand);
+const screenCanvas=document.createElement('canvas');screenCanvas.width=768;screenCanvas.height=512;const screenCtx=screenCanvas.getContext('2d');
+const screenTex=new THREE.CanvasTexture(screenCanvas);screenTex.colorSpace=THREE.SRGBColorSpace;
+const display=new THREE.Mesh(new THREE.PlaneGeometry(1.48,.96),new THREE.MeshBasicMaterial({map:screenTex}));display.position.set(0,2.02,-.415);computer.add(display);
+const keyTargets=[];let roomUi='home',typedCode='',computerMessage='Acércate y pellizca una opción';
+function drawScreen(){const c=screenCtx;c.fillStyle='#092016';c.fillRect(0,0,768,512);c.fillStyle='#9cffad';c.font='bold 35px system-ui';c.fillText('VR JUNGLE',34,58);c.fillStyle='#e9fff0';c.font='22px system-ui';
+ if(roomUi==='home'){c.fillText('COMPUTADORA DE SALA',34,110);c.fillStyle='#236b3c';c.fillRect(34,150,330,100);c.fillRect(404,150,330,100);c.fillStyle='white';c.font='bold 30px system-ui';c.fillText('CREAR SALA',66,210);c.fillText('UNIRSE',490,210);c.font='18px system-ui';c.fillStyle='#c8e8d0';c.fillText(computerMessage,34,310);c.fillText('Selecciona con un pellizco de la mano',34,360)}
+ else if(roomUi==='host'){c.fillText('TU SALA ESTA ABIERTA',34,120);c.fillStyle='#aaffb3';c.font='bold 78px system-ui';c.fillText(roomCode||'------',34,245);c.fillStyle='white';c.font='22px system-ui';c.fillText('Comparte este codigo con tu amigo',34,310);c.fillText(computerMessage,34,365)}
+ else {c.fillText('ESCRIBE EL CODIGO DE SALA',34,112);c.fillStyle='#aaffb3';c.font='bold 66px system-ui';c.fillText((typedCode+'______').slice(0,6),34,220);c.fillStyle='#c8e8d0';c.font='20px system-ui';c.fillText(computerMessage,34,290);c.fillText('Usa el teclado 3D de la mesa',34,345)}
+ screenTex.needsUpdate=true}
+function makeKey(label,x,z,action){const g=new THREE.Group();g.position.set(x,1.245,z);const b=new THREE.Mesh(new THREE.BoxGeometry(.235,.075,.22),material(0x263b35));g.add(b);const cv=document.createElement('canvas');cv.width=128;cv.height=128;const cx=cv.getContext('2d');cx.fillStyle='#eaffee';cx.font='bold 62px system-ui';cx.textAlign='center';cx.textBaseline='middle';cx.fillText(label,64,66);const tx=new THREE.CanvasTexture(cv);tx.colorSpace=THREE.SRGBColorSpace;const face=new THREE.Mesh(new THREE.PlaneGeometry(.19,.17),new THREE.MeshBasicMaterial({map:tx,transparent:true}));face.rotation.x=-Math.PI/2;face.position.y=.041;g.add(face);g.userData.action=action;computer.add(g);keyTargets.push(g)}
+// Teclas físicas 3D en el escritorio; los números solo se activan al pellizcar.
+const keys=['1','2','3','4','5','6','7','8','9','←','0','✓'];keys.forEach((k,i)=>makeKey(k,-.43+(i%3)*.43,.48+Math.floor(i/3)*.29,()=>{if(k==='←')typedCode=typedCode.slice(0,-1);else if(k==='✓'){if(typedCode.length===6)joinRoom3D()}else if(typedCode.length<6)typedCode+=k;drawScreen()}));
+const createHit=new THREE.Mesh(new THREE.BoxGeometry(.64,.34,.025),new THREE.MeshBasicMaterial({transparent:true,opacity:0}));createHit.position.set(-.78,2.02,-.49);createHit.userData.action=()=>createRoom3D();computer.add(createHit);keyTargets.push(createHit);
+const joinHit=new THREE.Mesh(new THREE.BoxGeometry(.64,.34,.025),new THREE.MeshBasicMaterial({transparent:true,opacity:0}));joinHit.position.set(.78,2.02,-.49);joinHit.userData.action=()=>{roomUi='join';typedCode='';computerMessage='';drawScreen()};computer.add(joinHit);keyTargets.push(joinHit);
+drawScreen();
+// Player avatar builder
+const bodyMat=material('#d77a37'),pantsMat=material('#28364b'),remoteAvatars=new Map();
+function makeAvatar(color='#d77a37',pants='#28364b',hat='none'){let root=new THREE.Group(),bm=material(color),pm=material(pants);let torso=new THREE.Mesh(new THREE.CapsuleGeometry(.38,.55,5,10),bm);torso.position.y=0;root.add(torso);let legs=[];for(let s of [-1,1]){let leg=new THREE.Mesh(new THREE.CapsuleGeometry(.16,.55,4,8),pm);leg.position.set(s*.2,-.65,0);root.add(leg);legs.push(leg)}let arms=[];for(let s of [-1,1]){let arm=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.65,4,8),bm);arm.position.set(s*.55,-.05,0);arm.rotation.z=s*.5;root.add(arm);arms.push(arm)}let head=new THREE.Mesh(new THREE.SphereGeometry(.34,16,12),bm);head.position.y=.55;root.add(head);let hatObj;if(hat==='cap'){hatObj=new THREE.Mesh(new THREE.CylinderGeometry(.36,.36,.13,16),material(0x263b70));hatObj.position.y=.86;root.add(hatObj)}else if(hat==='crown'){hatObj=new THREE.Mesh(new THREE.ConeGeometry(.36,.38,5),material(0xf0c82d));hatObj.position.y=.94;root.add(hatObj)}else if(hat==='beanie'){hatObj=new THREE.Mesh(new THREE.SphereGeometry(.35,16,10),material(0x344b91));hatObj.scale.y=.55;hatObj.position.y=.83;root.add(hatObj)}return {root,arms,legs,bm,pm,hat}}
+const local=makeAvatar();scene.add(local.root);local.root.position.set(0,1.5,6.4);
+function updateAvatarLook(av,look){if(!look)return;av.bm.color.set(look.color);av.pm.color.set(look.pants);if(av.hat!==look.hat){let p=av.root.position.clone();scene.remove(av.root);av=makeAvatar(look.color,look.pants,look.hat);scene.add(av.root);av.root.position.copy(p)}return av}
+const hands=[];for(let i=0;i<2;i++){let g=new THREE.Group();let palm=new THREE.Mesh(new THREE.SphereGeometry(.22,14,10),material('#f19a4b'));g.add(palm);for(let j=0;j<4;j++){let f=new THREE.Mesh(new THREE.CapsuleGeometry(.05,.17,3,6),material('#f19a4b'));f.position.set((j-1.5)*.1,-.15,-.02);g.add(f)}scene.add(g);hands.push(g)}
+let pinchWas=[false,false];let player=new THREE.Vector3(0,1.7,6.4),velocity=new THREE.Vector3(),yaw=0,pitch=0,targetYaw=0,targetPitch=0,landmarker=null,lastVideo=-1,prev=[],smooth=[],lastSync=0,peer=null,conn=null,isHost=false,roomCode='',playing=false;
+const look=()=>({color:'#d77a37',pants:'#28364b',hat:'none'});
+function send(data){if(conn&&conn.open)conn.send(data)}
+function roomStatus(t){statusEl.textContent=t}
+function connectRoom(code,host){if(!window.Peer){computerMessage='No se cargo el servicio online';drawScreen();return}
+ roomCode=code;isHost=host;roomStatus('Conectando…');computerMessage='Conectando a la sala…';drawScreen();peer=new Peer(host?'vrj-'+code:undefined);
+ peer.on('open',id=>{if(host){roomUi='host';computerMessage='Esperando a otra persona…';drawScreen();roomStatus('Sala abierta')}else{conn=peer.connect('vrj-'+code,{reliable:true});wire(conn)}});
+ peer.on('connection',c=>{if(host&&!conn){conn=c;wire(c)}});
+ peer.on('error',e=>{computerMessage='Error: '+e.type;drawScreen();roomStatus('Error')});
+}
+function wire(c){conn=c;c.on('open',()=>{roomStatus('Conectado online');computerMessage='¡Jugador conectado!';drawScreen();playing=true;startCamera() ;send({type:'hello',look:look(),pos:player.toArray()})});c.on('data',d=>{if(d.type==='hello'||d.type==='state'){let a=remoteAvatars.get('peer');if(!a){a=makeAvatar(d.look?.color,d.look?.pants,d.look?.hat);scene.add(a.root);remoteAvatars.set('peer',a)}else if(d.look){a.bm.color.set(d.look.color);a.pm.color.set(d.look.pants)}if(d.pos)a.root.position.lerp(new THREE.Vector3(...d.pos),.55);if(d.yaw!==undefined)a.root.rotation.y=d.yaw;if(d.hands)for(let i=0;i<2;i++)a.arms[i].rotation.z=d.hands[i]||0}});c.on('close',()=>{roomStatus('La otra persona salió');computerMessage='La conexion se cerro';drawScreen();let a=remoteAvatars.get('peer');if(a){scene.remove(a.root);remoteAvatars.delete('peer')}})}
+function createRoom3D(){let code=randomCode();connectRoom(code,true)}
+function joinRoom3D(){if(!/^\d{6}$/.test(typedCode)){computerMessage='El codigo debe tener 6 numeros';drawScreen();return}connectRoom(typedCode,false)}
+function randomCode(){return String(Math.floor(100000+Math.random()*900000))}
+async function startCamera(){try{if(typeof DeviceOrientationEvent!=='undefined')addEventListener('deviceorientation',orientation,true);
+ const stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'user',width:{ideal:640},height:{ideal:480}}});video.srcObject=stream;await video.play();const vision=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');landmarker=await HandLandmarker.createFromOptions(vision,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:'GPU'},runningMode:'VIDEO',numHands:2});}catch(e){computerMessage='Permite la camara en Safari: '+e.message;drawScreen()}}
+function orientation(e){if(e.alpha==null)return;targetYaw=-THREE.MathUtils.degToRad(e.alpha);targetPitch=THREE.MathUtils.clamp((THREE.MathUtils.degToRad(e.beta||90)-Math.PI/2)*.65,-1,1)}
+function detect(){if(!landmarker||video.readyState<2||video.currentTime===lastVideo)return;lastVideo=video.currentTime;let lm=landmarker.detectForVideo(video,performance.now()).landmarks||[],raw=lm.slice(0,2).map(x=>({x:(.5-x[0].x)*2.5,y:(.5-x[0].y)*2.1}));smooth=raw.map((p,i)=>{let q=smooth[i]||p;return{x:THREE.MathUtils.lerp(q.x,p.x,.38),y:THREE.MathUtils.lerp(q.y,p.y,.38)}});
+ // Apunta con la punta del indice y pellizca pulgar+indice para activar objetos 3D.
+ for(let hi=0;hi<lm.length;hi++){let pts=lm[hi],pinch=Math.hypot(pts[4].x-pts[8].x,pts[4].y-pts[8].y)<.045;let ndc=new THREE.Vector2((.5-pts[8].x)*2,(.5-pts[8].y)*2);const rc=new THREE.Raycaster();rc.setFromCamera(ndc,camera);let hit=rc.intersectObjects(keyTargets,false)[0];if(hit&&pinch&&!pinchWas[hi]){let a=hit.object.userData.action;if(a)a()}pinchWas[hi]=pinch;}for(let i=0;i<2;i++){if(smooth[i]){hands[i].visible=true;hands[i].position.set((i? .55:-.55)+smooth[i].x*.65,player.y+smooth[i].y*.6-.1,-.65)}else hands[i].visible=false}
+ if(prev.length&&smooth.length){let thrust=new THREE.Vector3();for(let i=0;i<Math.min(prev.length,smooth.length);i++){let dx=smooth[i].x-prev[i].x,dy=smooth[i].y-prev[i].y;let strength=Math.min(Math.hypot(dx,dy)*4,.5);if(strength>.045){thrust.x+=-dx*2.1;thrust.z+=Math.max(0,-dy)*2.6;thrust.y+=Math.max(0,-dy)*1.15}}velocity.add(thrust)}prev=smooth.map(p=>({...p}));}
+let last=performance.now();function animate(t){requestAnimationFrame(animate);let dt=Math.min((t-last)/1000,.04);last=t;detect();yaw=THREE.MathUtils.lerp(yaw,targetYaw,.07);pitch=THREE.MathUtils.lerp(pitch,targetPitch,.07);velocity.y-=7.2*dt;velocity.multiplyScalar(Math.pow(.982,dt*60));player.addScaledVector(velocity,dt);if(player.y<1.4){player.y=1.4;if(velocity.y<0)velocity.y=0}player.x=THREE.MathUtils.clamp(player.x,-28,28);player.z=THREE.MathUtils.clamp(player.z,-30,20);camera.position.copy(player);camera.rotation.order='YXZ';camera.rotation.y=yaw;camera.rotation.x=pitch;
+ local.root.position.set(player.x,player.y-.2,player.z);local.root.rotation.y=yaw;for(let i=0;i<2;i++){local.arms[i].rotation.z=(smooth[i]?.x||0)*(i?-.8:.8);local.arms[i].rotation.x=(smooth[i]?.y||0)*.45}
+ if(playing&&t-lastSync>50){lastSync=t;send({type:'state',pos:player.toArray(),yaw,look:look(),hands:smooth.map(p=>p.x)})}
+ renderer.render(scene,camera)}requestAnimationFrame(animate);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+// Solicita la camara al abrir el juego para que la computadora se use solo con gestos.
+startCamera();
+</script></body></html>
