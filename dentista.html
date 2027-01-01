@@ -1,0 +1,84 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Clínica Burbuja</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000;font:600 15px system-ui}canvas{display:block}#msg{position:fixed;left:50%;transform:translateX(-50%);bottom:10px;background:#000a;color:#fff;padding:10px 16px;border-radius:24px;white-space:nowrap}</style></head><body><div id="msg">Toca para empezar</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const T=THREE,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));document.body.appendChild(R.domElement);
+const S=new T.Scene(),cam=new T.PerspectiveCamera(75,1,.05,100),st=new T.StereoCamera(),yo=new T.Group();cam.position.y=1.6;yo.add(cam);S.add(yo);
+S.add(new T.HemisphereLight(0xfff2e0,0x443333,.9));const sol=new T.DirectionalLight(0xffffff,.6);sol.position.set(2,5,3);S.add(sol);
+const M=(c,o={})=>new T.MeshStandardMaterial(Object.assign({color:c,roughness:.6},o)),F=c=>new T.MeshBasicMaterial({color:c});
+function P(g,m,x,y,z,p=S){const o=new T.Mesh(g,m);o.position.set(x,y,z);p.add(o);return o}
+const B=(w,h,d,m,x,y,z,p)=>P(new T.BoxGeometry(w,h,d),m,x,y,z,p),E=(r,m,x,y,z,p)=>P(new T.SphereGeometry(r,24,16),m,x,y,z,p),C=(a,b,h,m,x,y,z,p)=>P(new T.CylinderGeometry(a,b,h,24),m,x,y,z,p);
+function textura(dibujar,rx,ry){const c=document.createElement('canvas');c.width=c.height=256;dibujar(c.getContext('2d'));const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rx,ry);return t}
+const letrero=(w,h,x,y,z)=>{const c=document.createElement('canvas');c.width=768;c.height=768*h/w;const g=c.getContext('2d'),t=new T.CanvasTexture(c);P(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:t,transparent:true}),x,y,z);return s=>{g.clearRect(0,0,c.width,c.height);g.fillStyle='#000a';g.fillRect(0,0,c.width,c.height);g.fillStyle='#fff';g.font='700 '+c.height*.45+'px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText(s,c.width/2,c.height/2);t.needsUpdate=true}};
+// Manos de contorno, suavizadas
+const tubo=new T.CylinderGeometry(.0035,.0035,1,6),brillo=F(0x35e0ff),ARRIBA=V(0,1,0),DEDOS=[[1,2,3,4],[5,6,7,8],[9,10,11,12],[13,14,15,16],[17,18,19,20]];
+const manos=[0,1].map(i=>{const g=new T.Group();cam.add(g);g.visible=false;return {g,lado:i,seg:[...Array(48)].map(()=>P(tubo,brillo,0,0,0,g)),obj:[...Array(21)].map(()=>V()),p:[...Array(21)].map(()=>V()),mundo:V(),antes:V(),vel:V(),visto:0,pulgar:false}});
+function contorno(h){const q=h.p,o=[q[0]];DEDOS.forEach((d,k)=>{const r=k?.011:.014,iz=[],de=[];d.forEach((j,n)=>{const a=q[n?d[n-1]:j],b=q[n<3?d[n+1]:j],x=b.x-a.x,y=b.y-a.y,l=Math.hypot(x,y)||1,e=V(-y/l*r,x/l*r,0).multiplyScalar(h.giro);iz.push(q[j].clone().add(e));de.push(q[j].clone().sub(e))});const t=q[d[3]],u=t.clone().sub(q[d[2]]).setLength(r);o.push(...iz,t.clone().add(u),...de.reverse())});o.push(q[0]);
+ h.seg.forEach((s,i)=>{s.visible=i<o.length-1;if(!s.visible)return;const d=o[i+1].clone().sub(o[i]),l=d.length();s.position.copy(o[i]).addScaledVector(d,.5);s.scale.y=l||.001;s.quaternion.setFromUnitVectors(ARRIBA,d.normalize())})}
+let det,video,ult=-1,pedido=false,giro=null;const msg=document.getElementById('msg');
+async function camara(){try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:640,height:480,frameRate:{ideal:60}}});video=document.createElement('video');video.srcObject=s;video.muted=true;video.playsInline=true;await video.play();
+ const base='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14',mp=await import(base+'/vision_bundle.mjs'),fs=await mp.FilesetResolver.forVisionTasks(base+'/wasm'),op=d=>({baseOptions:{delegate:d,modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'},runningMode:'VIDEO',numHands:2});
+ try{det=await mp.HandLandmarker.createFromOptions(fs,op('GPU'))}catch(e){det=await mp.HandLandmarker.createFromOptions(fs,op('CPU'))}msg.textContent='Pellizca para tomar o soltar · golpea los bichos';setTimeout(()=>msg.style.display='none',8000)}catch(e){msg.textContent='Toca para permitir la cámara';pedido=false}}
+const girar=e=>{if(e.alpha==null)return;const k=Math.PI/180,q=new T.Quaternion().setFromEuler(new T.Euler(e.beta*k,e.alpha*k,-e.gamma*k,'YXZ'));q.multiply(new T.Quaternion(-Math.SQRT1_2,0,0,Math.SQRT1_2));q.multiply(new T.Quaternion().setFromAxisAngle(V(0,0,1),-(window.orientation||0)*k));giro=q};
+async function sensor(){try{const D=DeviceOrientationEvent;if(!D.requestPermission||await D.requestPermission()==='granted')addEventListener('deviceorientation',girar)}catch(e){}}
+function empezar(){sensor();if(!pedido){pedido=true;msg.textContent='Cargando manos…';camara()}}addEventListener('click',empezar);empezar();
+function leer(dt){if(det&&video.currentTime!==ult){ult=video.currentTime;const ls=det.detectForVideo(video,performance.now()).landmarks.slice().sort((a,b)=>a[0].x-b[0].x),alto=Math.tan(cam.fov*Math.PI/360),ancho=alto*cam.aspect*.5,asp=video.videoHeight/video.videoWidth;
+  ls.forEach((l,n)=>{const h=manos[ls.length>1?n:(l[0].x<.5?0:1)],c=V((l[9].x*2-1)*ancho*.6,(1-l[9].y*2)*alto*.6,-.6),k=.075/(Math.hypot(l[9].x-l[0].x,(l[9].y-l[0].y)*asp)||1),nueva=performance.now()-h.visto>300;
+   l.forEach((j,i)=>{h.obj[i].set((j.x-l[9].x)*k,-(j.y-l[9].y)*asp*k,-(j.z-l[9].z)*k).add(c);if(nueva)h.p[i].copy(h.obj[i])});h.visto=performance.now();h.giro=1;
+   const d=(a,b)=>Math.hypot(l[a].x-l[b].x,(l[a].y-l[b].y)*asp),palma=d(0,9);h.pulgar=[8,12,16,20].every(j=>d(j,0)<d(j-2,0)*1.15)&&l[4].y<l[5].y-palma*.45})}
+ yo.updateMatrixWorld(true);
+ manos.forEach(h=>{const si=performance.now()-h.visto<300;h.g.visible=si;if(!si){h.pulgar=false;h.vel.set(0,0,0);return}
+  h.p.forEach((p,i)=>{const d=p.distanceTo(h.obj[i]);p.lerp(h.obj[i],1-Math.pow(1-Math.min(.9,.25+d*14),dt*60))});contorno(h);
+  h.antes.copy(h.mundo);cam.localToWorld(h.mundo.copy(h.p[9]));h.vel.copy(h.mundo).sub(h.antes).divideScalar(dt||.016);if(h.vel.length()>12)h.vel.set(0,0,0)})}
+function size(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',size);size();
+S.background=new T.Color(0x0f5f7a);S.fog=new T.Fog(0x0f5f7a,5,14);msg.style.bottom='45%';
+P(new T.PlaneGeometry(20,20),M(0x2a8f8a),0,0,0).rotation.x=-Math.PI/2;
+for(let i=0;i<10;i++){const x=Math.sin(i*2.2)*5,z=-3.5-(i%4);C(.05,.12,1.5+i%3,M([0xff7aa2,0xffb347,0x8ee35a][i%3]),x,.8,z)}
+const burbujas=[...Array(40)].map((_,i)=>E(.02+(i%4)*.01,new T.MeshBasicMaterial({color:0xcfffff,transparent:true,opacity:.35}),Math.sin(i*7.1)*4,(i*.37)%3,-2-(i%5)));
+const marcador=letrero(1.5,.22,0,2.45,-2);
+// Paciente: criatura marina con cara
+const pac=new T.Group();pac.position.set(0,1.45,-1.5);S.add(pac);const piel=M(0xffffff),rosa=M(0x8c1f3f);
+const cabeza=E(.62,piel,0,.05,-.35,pac);cabeza.scale.set(1.15,1,.7);
+const ojos=[-1,1].map(s=>{const g=new T.Group();g.position.set(s*.24,.42,.07);pac.add(g);E(.13,F(0xffffff),0,0,0,g);E(.055,F(0x14202a),0,0,.11,g);E(.018,F(0xffffff),.02,.025,.16,g);return g});
+const boca=E(.34,rosa,0,-.14,.02,pac);boca.scale.set(1.25,.78,.25);E(.16,M(0xff6f8f),0,-.28,.08,pac).scale.set(1.3,.45,.5);
+[-1,1].forEach(s=>C(.02,.07,.34,piel,s*.55,.55,-.25,pac).rotation.z=-s*.7);
+const dientes=[];for(let f=0;f<2;f++)for(let i=0;i<5;i++)dientes.push(B(.1,.13,.07,M(0xfffdf2),(i-2)*.13,(f?-.3:.02)-Math.abs(i-2)*.012*(f?-1:1),.14,pac));
+let males=[],bichos=[],nivel=0,listo=0;
+function paciente(){males.forEach(m=>pac.remove(m.o));bichos.forEach(b=>pac.remove(b.o));males=[];bichos=[];piel.color.set([0xff9f6b,0x9d8cff,0x6fd08c,0xffd35c][nivel%4]);
+ const l=[...dientes].sort(()=>Math.random()-.5).slice(0,Math.min(8,4+nivel));
+ l.forEach((d,i)=>{const t=i%2?'caries':'sarro',o=E(.04,M(t==='caries'?0x3a2415:0xd6b23c),d.position.x,d.position.y,.19,pac);o.scale.z=.4;males.push({o,t,v:1})});
+ for(let i=0;i<2+nivel%4;i++){const o=new T.Group();pac.add(o);E(.035,M(0x7be03a),0,0,0,o);[-1,1].forEach(s=>E(.012,F(0xffffff),s*.016,.015,.03,o));bichos.push({o,f:i*2.1})}
+ marcador('Paciente '+(nivel+1)+' · limpia sus dientes')}
+// Herramientas
+const metal=M(0xc8d2dc,{metalness:.8,roughness:.3});
+function util(t){const g=new T.Group(),mango=M({sarro:0x3aa0ff,caries:0xffc21a,cepillo:0x35d07f,burbujas:0xd45cff,pato:0xffd400,esponja:0xff8fb0}[t]);
+ if(t==='pato'){E(.045,mango,0,0,0,g);E(.028,mango,0,.045,-.025,g);B(.025,.012,.025,M(0xff7a00),0,.04,-.058,g)}
+ else if(t==='esponja')B(.09,.05,.07,mango,0,0,-.02,g);
+ else{C(.017,.022,.12,mango,0,0,.02,g).rotation.x=Math.PI/2;if(t==='burbujas'){E(.04,mango,0,.01,-.06,g);C(.03,.018,.06,metal,0,.01,-.11,g).rotation.x=Math.PI/2}else{C(.006,.006,.08,metal,0,0,-.08,g).rotation.x=Math.PI/2;if(t==='cepillo')B(.025,.03,.035,F(0xffffff),0,-.012,-.125,g);else if(t==='caries')C(.002,.014,.04,metal,0,0,-.13,g).rotation.x=Math.PI/2;else B(.006,.035,.012,metal,0,-.015,-.12,g)}}
+ g.userData.t=t;return g}
+const mesa=(x)=>{B(.5,.04,.6,M(0xeef6f8),x,.93,-1.05);C(.04,.08,.92,metal,x,.46,-1.05)};mesa(.72);mesa(-.72);
+const enMesa=[];function poner(t,x,z){const o=util(t);o.position.set(x,.99,z);S.add(o);enMesa.push(o)}
+['sarro','caries','cepillo'].forEach((t,i)=>poner(t,.6+i*.13,-1.05));
+const PREMIOS=['burbujas','pato','esponja'];
+const guantes=manos.map(()=>{const g=new T.Group();cam.add(g);E(.06,M(0xd8232a),0,0,0,g).scale.set(1,1.15,1);E(.028,M(0xd8232a),.045,-.01,0,g);C(.04,.04,.05,M(0xffffff),0,-.085,0,g);return {g,util:null,pin:false}});
+const ray=new T.Raycaster(),w=V();
+const apunta=(o,r)=>{o.getWorldPosition(w);return ray.ray.distanceToPoint(w)<r};
+function juego(dt){const t=performance.now()/1000;
+ burbujas.forEach(b=>{b.position.y+=dt*.25;if(b.position.y>3)b.position.y=0});
+ ojos.forEach(o=>o.scale.y=t%3.5<.12?.1:1);
+ bichos.forEach(b=>b.o.position.set(Math.sin(t*1.3+b.f)*.28,-.14+Math.sin(t*2.1+b.f)*.14,.26));
+ manos.forEach((h,i)=>{const g=guantes[i];g.g.visible=h.g.visible;if(!h.g.visible)return;h.seg.forEach(s=>s.visible=s.visible&&!g.util);
+  g.g.position.copy(h.p[9]);const ojo=cam.getWorldPosition(V()),punta=cam.localToWorld(h.p[9].clone());ray.set(ojo,punta.sub(ojo).normalize());
+  const pin=h.p[4].distanceTo(h.p[8])<.022;
+  if(pin&&!g.pin){const n=enMesa.find(o=>apunta(o,.07));
+   if(g.util){g.g.remove(g.util);g.util=null;g.g.children.forEach(c=>c.visible=true)}
+   if(n){g.util=util(n.userData.t);g.g.add(g.util);g.g.children.forEach(c=>c.visible=c===g.util)}}
+  g.pin=pin;const u=g.util?g.util.userData.t:'guante';
+  males.forEach(m=>{if(m.v>0&&(u===m.t||(u==='cepillo'&&m.t==='sarro'))&&apunta(m.o,.06)){m.v-=dt*(u==='cepillo'?.5:.9);m.o.scale.setScalar(Math.max(0,m.v));m.o.position.x+=Math.sin(t*60)*.001;if(m.v<=0){m.o.visible=false}}});
+  for(let k=bichos.length-1;k>=0;k--)if((u==='burbujas'||(u==='guante'&&h.vel.length()>.8))&&apunta(bichos[k].o,u==='burbujas'?.1:.07)){pac.remove(bichos[k].o);bichos.splice(k,1)}});
+ if(listo>0){listo-=dt;if(listo<=0){nivel++;paciente()}}
+ else if(males.length&&males.every(m=>m.v<=0)&&!bichos.length){listo=3;const p=PREMIOS[nivel];if(p)poner(p,-.85+nivel*.13,-1.05);marcador(p?'¡Listo! Desbloqueaste: '+p:'¡Paciente feliz!')}}
+paciente();
+const reloj=new T.Clock();R.setAnimationLoop(()=>{const dt=Math.min(reloj.getDelta(),.05);if(giro)cam.quaternion.copy(giro);leer(dt);juego(dt);
+ st.aspect=.5;S.updateMatrixWorld();st.update(cam);R.setScissorTest(true);const w=innerWidth/2;[st.cameraL,st.cameraR].forEach((c,i)=>{R.setViewport(i*w,0,w,innerHeight);R.setScissor(i*w,0,w,innerHeight);R.render(S,c)})});
+</script></body></html>
