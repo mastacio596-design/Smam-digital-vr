@@ -1,0 +1,53 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Ritmo Cristal</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#2a1650;font:600 16px system-ui}canvas{display:block}#msg{position:fixed;left:50%;transform:translateX(-50%);bottom:10px;background:#0009;color:#fff;padding:10px 16px;border-radius:24px;white-space:nowrap}</style></head><body><div id="msg">Toca para empezar</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const T=THREE,R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));document.body.appendChild(R.domElement);
+const S=new T.Scene();S.background=new T.Color(0x3b1f66);S.fog=new T.Fog(0xd9688a,14,48);
+const cam=new T.PerspectiveCamera(75,1,.05,100),st=new T.StereoCamera();cam.position.y=1.6;S.add(cam);
+S.add(new T.HemisphereLight(0xffd9b0,0x332266,1));
+const flat=(c,o={})=>new T.MeshBasicMaterial(Object.assign({color:c},o));
+function P(g,m,x,y,z,p=S){const o=new T.Mesh(g,m);o.position.set(x,y,z);p.add(o);return o}
+P(new T.PlaneGeometry(200,200),new T.MeshStandardMaterial({color:0x235a8c,roughness:.25,metalness:.5}),0,-.4,0).rotation.x=-Math.PI/2;
+P(new T.CircleGeometry(6,40),flat(0xffc36b,{fog:false}),0,3,-46);
+for(let i=0;i<14;i++){const s=i%2?1:-1;P(new T.ConeGeometry(3+i%3,3+i%5,5),new T.MeshStandardMaterial({color:0x4b2d6e,flatShading:true}),s*(9+(i%4)*3),1,-8-i*3)}
+P(new T.BoxGeometry(1.8,.1,1.2),new T.MeshStandardMaterial({color:0x8a5a3a}),0,0,0);
+const COL=[0x52ffa0,0xffa630];
+// Marcador
+const mc=document.createElement('canvas');mc.width=512;mc.height=128;const mg=mc.getContext('2d'),tx=new T.CanvasTexture(mc);
+P(new T.PlaneGeometry(2.4,.6),flat(0xffffff,{map:tx,transparent:true,fog:false}),0,3,-7);
+let puntos=0,racha=0;function marca(){mg.clearRect(0,0,512,128);mg.fillStyle='#fff';mg.font='600 52px system-ui';mg.textAlign='center';mg.fillText('Puntos '+puntos+'  ·  x'+racha,256,80);tx.needsUpdate=true}marca();
+// Mazos
+const manos=COL.map((c,i)=>{const g=new T.Group();g.position.set(i?.25:-.25,-.3,-.6);cam.add(g);
+ const palo=P(new T.CylinderGeometry(.012,.018,.5,10),flat(0xffffff),0,.25,0,g),punta=P(new T.SphereGeometry(.07,18,12),flat(c),0,.52,0,g);
+ P(new T.SphereGeometry(.12,18,12),flat(c,{transparent:true,opacity:.25,depthWrite:false}),0,.52,0,g);
+ g.rotation.x=-.7;return {g,punta,pos:g.position.clone(),ang:0}});
+// Cristales
+const geo=new T.OctahedronGeometry(.17),lista=[],trozos=[];let reloj=0,beat=0,audio=null;
+function nota(f,d,v){if(!audio)return;const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f;o.type='triangle';g.gain.setValueAtTime(v,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+d);o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+d)}
+function lanzar(){const lado=beat%2,m=P(geo,new T.MeshStandardMaterial({color:COL[lado],emissive:COL[lado],emissiveIntensity:.5,flatShading:true}),0,0,-22);
+ const cruzado=Math.floor(beat/8)%2,x=(lado?1:-1)*(cruzado?-.35:.35);
+ lista.push({m,lado,x0:(lado?3:-3),x,y:1.25+Math.sin(beat*1.7)*.25});}
+function romper(q){const p=q.m.position;for(let i=0;i<8;i++){const t=P(geo,flat(COL[q.lado]),p.x,p.y,p.z);t.scale.setScalar(.3);trozos.push({t,v:new T.Vector3(Math.random()-.5,Math.random(),Math.random()-.5).multiplyScalar(4),vida:.5})}}
+// Manos con la cámara
+let det,video,ult=-1;const msg=document.getElementById('msg');
+async function camara(){try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:640,height:480}});video=document.createElement('video');video.srcObject=s;video.muted=true;video.playsInline=true;await video.play();
+ const base='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14',mp=await import(base+'/vision_bundle.mjs');
+ det=await mp.HandLandmarker.createFromOptions(await mp.FilesetResolver.forVisionTasks(base+'/wasm'),{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'},runningMode:'VIDEO',numHands:2});msg.remove()}catch(e){msg.textContent='Toca para permitir la cámara';pedido=false}}
+let pedido=false;
+function empezar(){if(!audio){const A=window.AudioContext||window.webkitAudioContext;if(A)audio=new A()}else audio.resume();if(!pedido){pedido=true;msg.textContent='Cargando manos…';camara()}}
+addEventListener('click',empezar);empezar();
+function size(){R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}addEventListener('resize',size);size();
+const clock=new T.Clock(),w0=new T.Vector3();
+R.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.05);
+ if(det&&video.currentTime!==ult){ult=video.currentTime;const ls=det.detectForVideo(video,performance.now()).landmarks.slice().sort((a,b)=>a[0].x-b[0].x),alto=Math.tan(cam.fov*Math.PI/360),ancho=alto*cam.aspect*.5;
+  ls.forEach((l,n)=>{const h=manos[ls.length>1?n:(l[0].x<.5?0:1)];h.pos.set((l[9].x*2-1)*ancho*.9,(1-l[9].y*2)*alto*.9-.15,-.75);h.ang=Math.atan2(-(l[9].x-l[0].x)*video.videoWidth,-(l[9].y-l[0].y)*video.videoHeight)})}
+ manos.forEach(h=>{h.g.position.lerp(h.pos,.55);h.g.rotation.z+=(h.ang-h.g.rotation.z)*.4});S.updateMatrixWorld();
+ if(det){reloj+=dt;if(reloj>.75){reloj=0;lanzar();beat++;nota(beat%4?220:110,.18,.12);nota([440,523,659,587][beat%4],.25,.05)}}
+ for(let i=lista.length-1;i>=0;i--){const q=lista[i],p=q.m.position;p.z+=7*dt;const k=Math.min(1,(p.z+22)/16);p.x=q.x0+(q.x-q.x0)*k;p.y=q.y;q.m.rotation.y+=dt*3;
+  const golpe=manos.findIndex(h=>{h.punta.getWorldPosition(w0);return Math.hypot(w0.x-p.x,w0.y-p.y)<.32&&p.z>-2&&p.z<-.6});
+  if(golpe===q.lado){romper(q);racha++;puntos+=10*Math.min(racha,8);nota(880,.12,.2);marca();S.remove(q.m);lista.splice(i,1)}
+  else if(p.z>0){racha=0;marca();S.remove(q.m);lista.splice(i,1)}}
+ for(let i=trozos.length-1;i>=0;i--){const t=trozos[i];t.vida-=dt;t.v.y-=6*dt;t.t.position.addScaledVector(t.v,dt);if(t.vida<0){S.remove(t.t);trozos.splice(i,1)}}
+ st.aspect=.5;st.update(cam);R.setScissorTest(true);const w=innerWidth/2;[st.cameraL,st.cameraR].forEach((c,i)=>{R.setViewport(i*w,0,w,innerHeight);R.setScissor(i*w,0,w,innerHeight);R.render(S,c)})});
+</script></body></html>
