@@ -69,14 +69,14 @@ const tv=panel(1.9,1.05,760,(g,w,h)=>{rr(g,0,0,w,h,10,'#090a12');txt(g,'Mi Visor
 tv.position.set(-2.6,2.15,-4);tv.rotation.y=.5;S.add(tv);
 const mueble=box(2.2,.55,.45,mat(0x17171f),-2.5,.3,-3.9);mueble.rotation.y=.5;
 [[0x35ff9a,-.33],[0xff4d8d,-.11],[0x55aaff,.11],[0xd05cff,.33]].forEach(([c,x],i)=>{const n=mesh(new T.TorusGeometry(.08,.015,8,[3,28,4,5][i]),flat(c),x,.7,0,mueble);n.position.y=.4});
-function planta(x,y,z,k){const g=new T.Group();g.position.set(x,y,z);g.scale.setScalar(k);S.add(g);
+function planta(x,y,z,k){const g=new T.Group();g.userData.planta=1;g.position.set(x,y,z);g.scale.setScalar(k);S.add(g);
  mesh(new T.CylinderGeometry(.22,.17,.5,20),mat(0x191a22),0,.25,0,g);
  for(let i=0;i<11;i++){const a=i*2.4,l=ball(.2,mat(0x1f5b3a),Math.cos(a)*.22,.7+(i%5)*.14,Math.sin(a)*.22,g);l.scale.set(1,.15,.5);l.rotation.set(0,-a,.5)}}
 planta(2.6,0,-4,1.1);planta(-1.85,.57,-4.2,.35);
 box(1,.4,2,mat(0x8f8aa8),2.2,.25,-2);box(.35,.6,2,mat(0x8f8aa8),2.55,.65,-2);
 [-2.6,-1.6].forEach(z=>ball(.3,mat(0x9a95b3),1.95,.5,z).scale.set(1.2,.5,1.5));
 
-const sala=new T.Group();S.children.filter(o=>o.isMesh).forEach(o=>sala.add(o));S.add(sala);
+const sala=new T.Group();S.children.filter(o=>o.isMesh||o.userData.planta).forEach(o=>sala.add(o));S.add(sala);
 // Mundos
 function mundo(cielo,piso){const g=new T.Group();g.visible=false;S.add(g);mesh(new T.CircleGeometry(30,48),mat(piso),0,0,0,g).rotation.x=-Math.PI/2;g.userData.cielo=cielo;return g}
 const playa=mundo(0x87cdf5,0xe8cf94);
@@ -142,7 +142,7 @@ const luzNave=new T.PointLight(0x36e0ff,.9,7);luzNave.position.set(0,2.6,-1.5);n
 function animarExtra(t,dt){if(home.visible){llamas.forEach((f,i)=>f.scale.y=1+Math.sin(t*.011+i*2)*.3);luzFuego.intensity=1.2+Math.sin(t*.017)*.2}
  if(nave.visible){planeta.rotation.y+=dt*.02;luna.rotation.y+=dt*.05;for(let i=2;i<900;i+=3){vel[i]+=dt*5;if(vel[i]>4)vel[i]=-40}polvoG.attributes.position.needsUpdate=true}}
 const LUGARES=[['Sala',sala],['Playa',playa],['Montaña',monte],['Cuarto gamer',gamer],['Home Quest',home],['Nave espacial',nave]];
-function ir(i){LUGARES.forEach(([,g],k)=>g.visible=k===i);S.background.set(LUGARES[i][1].userData.cielo||0x15162c)}
+function ir(i){lugar=i;LUGARES.forEach(([,g],k)=>g.visible=k===i);S.background=new T.Color(LUGARES[i][1].userData.cielo||0x15162c)}
 [[2.9,0x2f7bff],[2.3,0x35ffd0]].forEach(([r,c],i)=>mesh(new T.TorusGeometry(r,.025,8,80),flat(c),0,3.1+i*.2,-3,sala).rotation.x=Math.PI/2);
 for(let i=0;i<90;i++)ball(.012,flat(0xffffff),-1+((i*.37)%3),1+((i*.61)%2),-4.9,sala);
 mesh(new T.CircleGeometry(2.3,64),mat(0x4a4670,{roughness:.35,metalness:.35}),0,.03,-2,sala).rotation.x=-Math.PI/2;
@@ -165,8 +165,10 @@ function reservar(n){if(ocupado)return;ocupado=true;
  const limite=setTimeout(()=>{acabar(true)},8000);
  try{c=mqtt.connect('wss://broker.emqx.io:8084/mqtt');c.on('message',(t,m)=>dueno=m.toString());
   c.on('connect',()=>c.subscribe(tema,{qos:1},()=>setTimeout(()=>{if(fin)return;if(dueno&&dueno!==uid){aviso('Ese nombre ya existe, escribe otro');return acabar(false)}c.publish(tema,uid,{qos:1,retain:true},e=>{if(e)aviso('No se pudo guardar, intenta otra vez');acabar(!e)})},1500)))}catch(e){acabar(true)}}
-const menu=panel(1.4,.17,1200,(g,w,h)=>{rr(g,3,3,w-6,h-6,68,'rgba(24,25,60,.95)','#6a72ff');for(let i=1;i<6;i++){g.fillStyle='#778';g.fillRect(i*200,35,3,h-70)}
- txt(g,'VR',1100,h/2+3,64);lens(g,100,h/2);pin(g,300,h/2);books(g,500,h/2,1);
+var camOn=false,fondoCam=null,lugar=0;
+const menu=panel(1.63,.17,1400,(g,w,h)=>{rr(g,3,3,w-6,h-6,68,'rgba(24,25,60,.95)','#6a72ff');for(let i=1;i<7;i++){g.fillStyle='#778';g.fillRect(i*200,35,3,h-70)}
+ txt(g,'VR',1100,h/2+3,64);if(camOn){g.fillStyle='#1766ff';g.beginPath();g.arc(1300,h/2,58,0,7);g.fill()}
+ g.strokeStyle='#fff';g.lineWidth=7;g.strokeRect(1258,55,84,58);g.strokeRect(1282,40,36,15);g.beginPath();g.arc(1300,84,18,0,7);g.stroke();lens(g,100,h/2);pin(g,300,h/2);books(g,500,h/2,1);
  g.strokeStyle='#fff';g.lineWidth=7;g.strokeRect(665,40,70,60);g.beginPath();g.moveTo(668,95);g.lineTo(690,68);g.lineTo(708,86);g.lineTo(718,76);g.lineTo(732,95);g.stroke();
  g.beginPath();g.arc(900,h/2,36,0,7);g.stroke();g.fillStyle='#ff2244';if(grab)g.fillRect(882,h/2-18,36,36);else{g.beginPath();g.arc(900,h/2,24,0,7);g.fill()}});
 const barra2=panel(.68,.13,600,(g,w,h)=>{rr(g,3,3,w-6,h-6,55,'rgba(24,25,60,.95)','#6a72ff');g.fillStyle='#fff';g.beginPath();g.arc(80,42,17,0,7);g.fill();g.beginPath();g.arc(80,100,34,Math.PI,0);g.fill();
@@ -283,13 +285,14 @@ function zona(p){ray.setFromCamera(p,cam);const h=ray.intersectObjects(PANELES()
  if(h.object===resultados){const y=(1-v)*640;if(y>545)return'n'+Math.min(2,Math.floor(u*3));const k=pag*4+Math.floor((y-90)/112);return !abierto&&y>90&&res[k]?'r'+k:''}
  if(h.object===dock)return u<.66?'inicio':'pegar';
  if(h.object===teclado){const H=1000*.6/1.4,r=Math.floor(((1-v)*H-92)/66),c=Math.floor((u*1000-24)/96);return r>=0&&r<5&&c>=0&&c<10?'k'+FILAS[r][c]:''}
- if(h.object===menu)return['buscar','mapas','biblio','galeria','grabar','vrchat'][Math.min(5,Math.floor(u*6))];
+ if(h.object===menu)return['buscar','mapas','biblio','galeria','grabar','vrchat','camara'][Math.min(6,Math.floor(u*7))];
  if(h.object===mundos){const y=(1-v)*1160*.82/1.45;return y<120||y>610?'':'ir'+((y<365?0:3)+Math.min(2,Math.floor(u*3)))}
  if(h.object===tienda)return u<.25&&v>.85?'volver':u>.72&&v<.3&&v>.07?'obtener':'';
  const x=u*1160,y=(1-v)*1160*.92/1.5;if(y<110)return x>870?'tienda':'';
  const c=Math.floor((x-20)/188),r=Math.floor((y-118)/195),k=r*6+c;return c>=0&&c<6&&r>=0&&k<JUEGOS.length?'j'+k:''}
 function ver(p){pararVideo();[lib,tienda,mundos,aj,gal,ropa,vrc].forEach(o=>o.visible=o===p);if(p!==ropa&&vest.visible)ir(0);menu.position.y=p?1.98:1.45;barra2.position.y=p?1.82:1.28}
 function usar(z){
+ if(z==='camara'){camOn=!camOn;if(camOn&&!ht&&!boton.disabled)boton.onclick();if(!camOn)ir(lugar);return menu.redraw()}
  if(extraUsar(z))return;
  if(z[0]==='k')return tecla(z.slice(1));
  if(z[0]==='n')return navegar(+z[1]);
@@ -306,7 +309,7 @@ function usar(z){
  if(z==='volver')ver(lib);
  if(z.startsWith('j')){const i=+z.slice(1);if(i===0&&!tengo)return ver(tienda);ventana(JUEGOS[i][0],JUEGOS[i][1]+(i===0?'?v=3'+(vr?'#vr':''):''))}
  if(z==='obtener'){tengo=true;try{localStorage.setItem('smam-juego','1')}catch(e){}tienda.redraw(true);lib.redraw(true);ver(lib)}
- if(z.startsWith('ir'))ir(+z[2])}
+ if(z.startsWith('ir')){if(camOn){camOn=false;menu.redraw()}ir(+z[2])}}
 const el=R.domElement;
 addEventListener('click',()=>giroscopio(true),{once:true});
 function orient(e){if(e.alpha==null)return;const d=Math.PI/180,q=new T.Quaternion().setFromEuler(new T.Euler(e.beta*d,e.alpha*d,-e.gamma*d,'YXZ'));
@@ -431,8 +434,15 @@ setTimeout(()=>{if(!activo)bg.style.setProperty('display','block','important')},
 const portada0=document.getElementById('inicio');
 portada0.addEventListener('click',()=>{giroscopio(true);boton.onclick();portada0.style.display='none'});
 if(!registrado)abrirWeb('n');
+// Fondo con la cámara real: oculta el lugar 3D y deja los paneles
+function fondoCamara(){if(!camOn||vest.visible){if(S.background&&S.background.isTexture)ir(lugar);return}
+ if(!video||video.readyState<2||!video.videoWidth)return;
+ if(!fondoCam||fondoCam.image!==video){if(fondoCam)fondoCam.dispose();fondoCam=new T.VideoTexture(video);fondoCam.minFilter=T.LinearFilter}
+ const r=(vr?innerWidth/2:innerWidth)/innerHeight/(video.videoWidth/video.videoHeight);
+ fondoCam.repeat.set(Math.min(1,r),Math.min(1,1/r));fondoCam.offset.set((1-fondoCam.repeat.x)/2,(1-fondoCam.repeat.y)/2);
+ LUGARES.forEach(([,g])=>g.visible=false);S.background=fondoCam}
 const tic=new T.Clock();
-R.setAnimationLoop(t=>{const dt=Math.min(tic.getDelta(),.05);if(app.style.display==='flex')return;seguir();animarManos(dt);animarExtra(t,dt);menu.visible=barra2.visible=!teclado.visible&&!visor.visible;
+R.setAnimationLoop(t=>{const dt=Math.min(tic.getDelta(),.05);if(app.style.display==='flex')return;seguir();animarManos(dt);animarExtra(t,dt);fondoCamara();menu.visible=barra2.visible=!teclado.visible&&!visor.visible;
  if(giro&&!teclado.visible)cam.quaternion.copy(giro);else cam.rotation.set(pitch,yaw,0,'YXZ');
  S.updateMatrixWorld();lineas();S.updateMatrixWorld();
  if(!vr){R.setScissorTest(false);R.setViewport(0,0,innerWidth,innerHeight);R.render(S,cam);return}
